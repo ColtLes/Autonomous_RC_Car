@@ -1,50 +1,86 @@
 {
   "version": "2.0.0",
+
   "tasks": [
     {
-      "label": "Configure C++",
+      "label": "Configure C++ Debug",
       "type": "shell",
       "command": "cmake",
       "args": [
         "-S",
         "${workspaceFolder}/cpp",
         "-B",
-        "${workspaceFolder}/cpp/build"
+        "${workspaceFolder}/cpp/build/debug",
+        "-DCMAKE_BUILD_TYPE=Debug"
       ],
       "problemMatcher": []
     },
+
     {
-      "label": "Build C++",
+      "label": "Build C++ Debug",
       "type": "shell",
       "command": "cmake",
       "args": [
         "--build",
-        "${workspaceFolder}/cpp/build"
+        "${workspaceFolder}/cpp/build/debug"
       ],
-      "dependsOn": "Configure C++",
+      "dependsOn": "Configure C++ Debug",
+      "problemMatcher": "$gcc"
+    },
+
+    {
+      "label": "Configure C++ Release",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "-S",
+        "${workspaceFolder}/cpp",
+        "-B",
+        "${workspaceFolder}/cpp/build/release",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "problemMatcher": []
+    },
+
+    {
+      "label": "Build C++ Release",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "${workspaceFolder}/cpp/build/release"
+      ],
+      "dependsOn": "Configure C++ Release",
       "problemMatcher": "$gcc",
       "group": {
         "kind": "build",
         "isDefault": true
       }
     },
+
     {
-      "label": "Clean C++",
+      "label": "Clean C++ Debug",
       "type": "shell",
       "command": "cmake",
       "args": [
         "--build",
-        "${workspaceFolder}/cpp/build",
+        "${workspaceFolder}/cpp/build/debug",
         "--target",
         "clean"
       ],
       "problemMatcher": []
     },
+
     {
-      "label": "Run C++",
+      "label": "Clean C++ Release",
       "type": "shell",
-      "command": "${workspaceFolder}/cpp/build/Pi5App",
-      "dependsOn": "Build C++",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "${workspaceFolder}/cpp/build/release",
+        "--target",
+        "clean"
+      ],
       "problemMatcher": []
     }
   ]
