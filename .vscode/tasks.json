@@ -82,6 +82,18 @@
         "clean"
       ],
       "problemMatcher": []
+    },
+    {
+      "label": "Run C++ Tests",
+      "type": "shell",
+      "command": "ctest",
+      "args": [
+        "--test-dir",
+        "${workspaceFolder}/cpp/build",
+        "--output-on-failure"
+      ],
+      "dependsOn": "Build C++ Debug",
+      "problemMatcher": []
     }
   ]
 }
