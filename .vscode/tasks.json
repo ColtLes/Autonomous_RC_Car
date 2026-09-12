@@ -1,0 +1,99 @@
+{
+  "version": "2.0.0",
+
+  "tasks": [
+    {
+      "label": "Configure C++ Debug",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "-S",
+        "${workspaceFolder}/cpp",
+        "-B",
+        "${workspaceFolder}/cpp/build/debug",
+        "-DCMAKE_BUILD_TYPE=Debug"
+      ],
+      "problemMatcher": []
+    },
+
+    {
+      "label": "Build C++ Debug",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "${workspaceFolder}/cpp/build/debug"
+      ],
+      "dependsOn": "Configure C++ Debug",
+      "problemMatcher": "$gcc"
+    },
+
+    {
+      "label": "Configure C++ Release",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "-S",
+        "${workspaceFolder}/cpp",
+        "-B",
+        "${workspaceFolder}/cpp/build/release",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      "problemMatcher": []
+    },
+
+    {
+      "label": "Build C++ Release",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "${workspaceFolder}/cpp/build/release"
+      ],
+      "dependsOn": "Configure C++ Release",
+      "problemMatcher": "$gcc",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+
+    {
+      "label": "Clean C++ Debug",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "${workspaceFolder}/cpp/build/debug",
+        "--target",
+        "clean"
+      ],
+      "problemMatcher": []
+    },
+
+    {
+      "label": "Clean C++ Release",
+      "type": "shell",
+      "command": "cmake",
+      "args": [
+        "--build",
+        "${workspaceFolder}/cpp/build/release",
+        "--target",
+        "clean"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Run C++ Tests",
+      "type": "shell",
+      "command": "ctest",
+      "args": [
+        "--test-dir",
+        "${workspaceFolder}/cpp/build",
+        "--output-on-failure"
+      ],
+      "dependsOn": "Build C++ Debug",
+      "problemMatcher": []
+    }
+  ]
+}
