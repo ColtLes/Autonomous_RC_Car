@@ -13,7 +13,17 @@ find_package(GTest REQUIRED)
 enable_testing()
 
 # Point to your source file and name your output executable
-add_executable(Pi5App main.cpp)
+add_executable(Pi5App main.cpp config.hpp)
+
+target_include_directories(Pi5App PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
 
 add_subdirectory(utils)
 add_subdirectory(camera)
+add_subdirectory(controller)
+
+target_link_libraries(Pi5App PRIVATE
+	camera
+	controller
+)
