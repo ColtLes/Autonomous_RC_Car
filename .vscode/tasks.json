@@ -89,10 +89,11 @@
       "command": "ctest",
       "args": [
         "--test-dir",
-        "${workspaceFolder}/cpp/build",
-        "--output-on-failure"
+        "${workspaceFolder}/cpp/build/release",
+        "--output-on-failure",
+        "--verbose"
       ],
-      "dependsOn": "Build C++ Debug",
+      "dependsOn": "Build C++ Release",
       "problemMatcher": []
     }
   ]
