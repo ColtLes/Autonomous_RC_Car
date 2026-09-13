@@ -81,7 +81,7 @@ float XboxController::normalizeTrigger(std::int16_t value)
 
 float XboxController::leftStickX() const
 {
-    return normalizeAxis(m_axes[static_cast<std::size_t>(XboxAxis::LEFT_STICK_X)]);
+    return normalizeAxis(-1 * m_axes[static_cast<std::size_t>(XboxAxis::LEFT_STICK_X)]);
 }
 
 float XboxController::leftStickY() const
