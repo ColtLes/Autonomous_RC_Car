@@ -1,8 +1,9 @@
 #include "controller/xbox_controller.hpp"
+#include "utils/logger.hpp"
 
+#include <cerrno>
 #include <fcntl.h>
 #include <linux/joystick.h>
-#include <stdexcept>
 #include <unistd.h>
 
 namespace controller
@@ -14,7 +15,7 @@ XboxController::XboxController(const std::string& device)
 
     if (m_fd < 0)
     {
-        throw std::runtime_error(
+        Logger::error(
             "Could not open Xbox controller: " + device);
     }
 }
@@ -32,11 +33,18 @@ bool XboxController::isConnected() const
     return m_fd >= 0;
 }
 
-void XboxController::update()
+bool XboxController::update()
 {
+    if (m_fd < 0)
+    {
+        Logger::debug("No new input from controller.");
+        return false;
+    }
+
     js_event event{};
 
-    while (read(m_fd, &event, sizeof(event)) == sizeof(event))
+    ssize_t bytes_read;
+    while ((bytes_read = read(m_fd, &event, sizeof(event))) == sizeof(event))
     {
         // Remove JS_EVENT_INIT flag if present.
         const std::uint8_t type =
@@ -58,6 +66,14 @@ void XboxController::update()
             }
         }
     }
+
+    if (bytes_read < 0 && errno != EAGAIN && errno != EWOULDBLOCK)
+    {
+        Logger::error("Failed to read Xbox controller input.");
+        return false;
+    }
+
+    return true;
 }
 
 float XboxController::normalizeAxis(std::int16_t value)

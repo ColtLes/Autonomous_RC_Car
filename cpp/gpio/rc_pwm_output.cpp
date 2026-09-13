@@ -1,10 +1,10 @@
 #include "gpio/rc_pwm_output.hpp"
+#include "utils/logger.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <stdexcept>
 #include <thread>
 #include <cerrno>
 #include <cstring>
@@ -49,26 +49,26 @@ RcPwmOutput::RcPwmOutput(
 
     if (!std::filesystem::exists(m_pwm_path))
     {
-        throw std::runtime_error(
+        Logger::error(
             "PWM channel did not appear: " + m_pwm_path);
+        return;
     }
 
     // Make sure PWM is disabled before configuring it.
     disable();
 
     // Set duty to zero before changing the period.
-    writeFile(
-        m_pwm_path + "/duty_cycle",
-        "0");
-
-    writeFile(
-        m_pwm_path + "/period",
-        std::to_string(m_period_ns));
-
-    // Always initialize an RC output at neutral.
-    setPulseWidthUs(m_center_pulse_us);
-
-    enable();
+    if (!writeFile(
+            m_pwm_path + "/duty_cycle",
+            "0") ||
+        !writeFile(
+            m_pwm_path + "/period",
+            std::to_string(m_period_ns)) ||
+        !setPulseWidthUs(m_center_pulse_us) ||
+        !enable())
+    {
+        Logger::error("Failed to initialize PWM channel: " + m_pwm_path);
+    }
 }
 
 RcPwmOutput::~RcPwmOutput()
@@ -77,7 +77,7 @@ RcPwmOutput::~RcPwmOutput()
     disable();
 }
 
-void RcPwmOutput::setNormalized(float value)
+bool RcPwmOutput::setNormalized(float value)
 {
     value = std::clamp(value, -1.0F, 1.0F);
 
@@ -100,10 +100,10 @@ void RcPwmOutput::setNormalized(float value)
                 (m_center_pulse_us - m_min_pulse_us));
     }
 
-    setPulseWidthUs(pulse_width_us);
+    return setPulseWidthUs(pulse_width_us);
 }
 
-void RcPwmOutput::setPulseWidthUs(int pulse_width_us)
+bool RcPwmOutput::setPulseWidthUs(int pulse_width_us)
 {
     pulse_width_us = std::clamp(
         pulse_width_us,
@@ -113,34 +113,36 @@ void RcPwmOutput::setPulseWidthUs(int pulse_width_us)
     const int duty_cycle_ns =
         pulse_width_us * 1000;
 
-    writeFile(
+    return writeFile(
         m_pwm_path + "/duty_cycle",
         std::to_string(duty_cycle_ns));
 }
 
-void RcPwmOutput::neutral()
+bool RcPwmOutput::neutral()
 {
-    setPulseWidthUs(m_center_pulse_us);
+    return setPulseWidthUs(m_center_pulse_us);
 }
 
-void RcPwmOutput::enable()
+bool RcPwmOutput::enable()
 {
-    writeFile(
+    return writeFile(
         m_pwm_path + "/enable",
         "1");
 }
 
-void RcPwmOutput::disable()
+bool RcPwmOutput::disable()
 {
     if (std::filesystem::exists(m_pwm_path + "/enable"))
     {
-        writeFile(
+        return writeFile(
             m_pwm_path + "/enable",
             "0");
     }
+
+    return true;
 }
 
-void RcPwmOutput::writeFile(
+bool RcPwmOutput::writeFile(
     const std::string& path,
     const std::string& value)
 {
@@ -148,25 +150,29 @@ void RcPwmOutput::writeFile(
 
     if (!file)
     {
-        throw std::runtime_error(
+        Logger::error(
             "Could not open PWM file: " +
             path +
             " (" +
             std::strerror(errno) +
             ")");
+        return false;
     }
 
     file << value;
 
     if (!file)
     {
-        throw std::runtime_error(
+        Logger::error(
             "Could not write PWM file: " +
             path +
             " (" +
             std::strerror(errno) +
             ")");
+            return false;
     }
+
+    return true;
 }
 
 } // namespace gpio

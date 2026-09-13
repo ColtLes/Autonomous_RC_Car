@@ -36,7 +36,7 @@ namespace controller
 
         bool isConnected() const;
 
-        void update();
+        bool update();
 
         float leftStickX() const;
         float leftStickY() const;

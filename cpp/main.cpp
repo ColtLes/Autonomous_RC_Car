@@ -1,10 +1,10 @@
+#include "config.hpp"
 #include "utils/logger.hpp"
 #include "camera/camera.hpp"
 #include "controller/xbox_controller.hpp"
 #include "gpio/rc_pwm_output.hpp"
 
 #include <chrono>
-#include <iostream>
 #include <thread>
 
 int main()
@@ -29,14 +29,12 @@ int main()
     {
         controller.update();
 
-        std::cout
-            << "Steering: " << controller.leftStickX()
-            << " | LT: " << controller.leftTrigger()
-            << " | RT: " << controller.rightTrigger()
-            << " | B: " << controller.b()
-            << " | A: " << controller.a()
-            << '\r'
-            << std::flush;
+        Logger::debug(
+            "Steering: " + std::to_string(controller.leftStickX()) +
+            " | LT: " + std::to_string(controller.leftTrigger()) +
+            " | RT: " + std::to_string(controller.rightTrigger()) +
+            " | B: " + std::to_string(controller.b()) +
+            " | A: " + std::to_string(controller.a()));
 
         const float steering_command =
             controller.leftStickX();

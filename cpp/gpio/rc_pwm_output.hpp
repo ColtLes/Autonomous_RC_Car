@@ -22,16 +22,16 @@ public:
     RcPwmOutput(const RcPwmOutput&) = delete;
     RcPwmOutput& operator=(const RcPwmOutput&) = delete;
 
-    void setNormalized(float value);
-    void setPulseWidthUs(int pulse_width_us);
+    bool setNormalized(float value);
+    bool setPulseWidthUs(int pulse_width_us);
 
-    void neutral();
+    bool neutral();
 
 private:
-    void enable();
-    void disable();
+    bool enable();
+    bool disable();
 
-    static void writeFile(
+    static bool writeFile(
         const std::string& path,
         const std::string& value);
 
