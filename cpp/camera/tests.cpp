@@ -28,20 +28,18 @@ TEST(CameraTests, DestructorReleasesCamera)
             << "Failed to capture a frame using the Camera class";
     } // Camera goes out of scope here
 
-    // After the camera object is destroyed, we should be able to create a new one
-    EXPECT_NO_THROW({
-        Camera new_camera(config::CAMERA_PIPELINE);
-        cv::Mat new_frame = new_camera.read();
-        ASSERT_FALSE(new_frame.empty())
-            << "Failed to capture a frame using the new Camera object after destruction of the previous one";
-    });
+    // After the camera object is destroyed, we should be able to create a new one.
+    Camera new_camera(config::CAMERA_PIPELINE);
+    cv::Mat new_frame = new_camera.read();
+    ASSERT_FALSE(new_frame.empty())
+        << "Failed to capture a frame using the new Camera object after destruction of the previous one";
 }
 
 TEST (CameraTests, StopReleasesCamera)
 {
     Camera camera(config::CAMERA_PIPELINE);
 
-    camera.stop();
+    EXPECT_TRUE(camera.stop());
 
     cv::Mat frame = camera.read();
 
@@ -53,17 +51,17 @@ TEST (CameraTests, StopWithoutStartDoesNotCrash)
 {
     Camera camera(config::CAMERA_PIPELINE);
 
-    // Call stop without starting the camera
-    camera.stop();
+    // Call stop without starting the camera.
+    EXPECT_TRUE(camera.stop());
 
-    // Ensure that calling stop again does not crash
-    EXPECT_NO_THROW(camera.stop());
+    // Ensure that calling stop again reports success.
+    EXPECT_TRUE(camera.stop());
 }
 
 TEST (CameraTests, ReadWithoutStartReturnsEmptyFrame)
 {
     Camera camera(config::CAMERA_PIPELINE);
-    camera.stop(); // Ensure the camera is stopped
+    EXPECT_TRUE(camera.stop()); // Ensure the camera is stopped
 
     // Call read without starting the camera
     cv::Mat frame = camera.read();
@@ -72,13 +70,13 @@ TEST (CameraTests, ReadWithoutStartReturnsEmptyFrame)
         << "Camera should return an empty frame when read() is called without start()";
 }
 
-TEST (CameraTests, InvalidPipelineThrowsException)
+TEST (CameraTests, InvalidPipelineReturnsEmptyFrame)
 {
     const std::string invalid_pipeline = "invalid_pipeline_string";
 
-    EXPECT_THROW({
-        Camera camera(invalid_pipeline);
-    }, std::runtime_error);
+    Camera camera(invalid_pipeline);
+
+    EXPECT_TRUE(camera.read().empty());
 }
 
 TEST (CameraTests, ReadAfterStopReturnsEmptyFrame)
@@ -91,7 +89,7 @@ TEST (CameraTests, ReadAfterStopReturnsEmptyFrame)
         << "Failed to capture a frame before stopping the camera";
 
     // Stop the camera
-    camera.stop();
+    EXPECT_TRUE(camera.stop());
 
     // Attempt to read after stopping
     cv::Mat frame_after_stop = camera.read();
@@ -112,7 +110,7 @@ TEST (CameraTests, StartAfterStopAllowsCapture)
     camera.stop();
 
     // Start the camera again
-    camera.start();
+    EXPECT_TRUE(camera.start());
 
     // Capture a frame after restarting
     cv::Mat frame_after_restart = camera.read();
