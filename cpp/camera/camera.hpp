@@ -12,9 +12,9 @@ public:
 
     ~Camera();
 
-    void start();
+    bool start();
 
-    void stop();
+    bool stop();
 
     cv::Mat read();
 };

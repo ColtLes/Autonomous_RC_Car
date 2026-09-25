@@ -12,12 +12,12 @@ Camera::~Camera()
     stop();
 }
 
-void Camera::start()
+bool Camera::start()
 {
     if (m_video_capture.isOpened())
     {
         Logger::debug("Camera already open.");
-        return;
+        return true;
     }
 
     Logger::info("Starting camera.");
@@ -25,19 +25,19 @@ void Camera::start()
     if (!m_video_capture.open(m_camera_pipeline, cv::CAP_GSTREAMER))
     {
         Logger::error("Failed to open camera.");
-        throw std::runtime_error(
-            "Could not open camera with pipeline: " + m_camera_pipeline);
+        return false;
     }
 
     Logger::info("Camera started.");
+    return true;
 }
 
-void Camera::stop()
+bool Camera::stop()
 {
     if (!m_video_capture.isOpened())
     {
         Logger::debug("Camera already stopped.");
-        return;
+        return true;
     }
 
     Logger::info("Stopping camera.");
@@ -45,6 +45,7 @@ void Camera::stop()
     m_video_capture.release();
 
     Logger::info("Camera stopped.");
+    return true;
 }
 
 cv::Mat Camera::read()
@@ -61,7 +62,7 @@ cv::Mat Camera::read()
     if (!m_video_capture.read(frame) || frame.empty())
     {
         Logger::error("Failed to read frame from camera.");
-        throw std::runtime_error("Failed to read frame from camera.");
+        return cv::Mat{};
     }
 
     Logger::debug("Successfully read frame from camera.");
