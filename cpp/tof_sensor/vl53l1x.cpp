@@ -360,6 +360,77 @@ int8_t VL53L1_WaitMs(
 namespace tof
 {
 
+
+void Vl53l1x::selectMuxChannel(
+    uint8_t channel,
+    uint8_t mux_address)
+{
+    if (channel > 7)
+    {
+        throw std::runtime_error(
+            "Invalid TCA9548A channel: " +
+            std::to_string(channel));
+    }
+
+    const int fd =
+        ::open(
+            I2C_DEVICE,
+            O_RDWR);
+
+    if (fd < 0)
+    {
+        throw std::runtime_error(
+            "Failed to open /dev/i2c-1");
+    }
+
+    /*
+     * Select the TCA9548A itself.
+     *
+     * Linux expects its normal 7-bit address,
+     * normally 0x70.
+     */
+    if (::ioctl(
+            fd,
+            I2C_SLAVE,
+            mux_address) < 0)
+    {
+        ::close(fd);
+
+        throw std::runtime_error(
+            "Failed to access TCA9548A at 0x" +
+            std::to_string(mux_address));
+    }
+
+    /*
+     * TCA9548A channel masks:
+     *
+     * channel 0 -> 00000001 -> 0x01
+     * channel 1 -> 00000010 -> 0x02
+     * channel 2 -> 00000100 -> 0x04
+     * ...
+     * channel 7 -> 10000000 -> 0x80
+     */
+    const uint8_t channel_mask =
+        static_cast<uint8_t>(
+            1U << channel);
+
+    const ssize_t bytes_written =
+        ::write(
+            fd,
+            &channel_mask,
+            1);
+
+    ::close(fd);
+
+    if (bytes_written != 1)
+    {
+        throw std::runtime_error(
+            "Failed to select TCA9548A channel " +
+            std::to_string(channel));
+    }
+}
+
+
 Vl53l1x::Vl53l1x(
     uint16_t i2c_address,
     uint16_t timing_budget_ms)

@@ -1,7 +1,10 @@
 #include <string>
 #include <opencv2/opencv.hpp>
 
-class Camera 
+namespace camera
+{
+
+    class Camera 
 {
 private:
     std::string m_camera_pipeline;
@@ -18,3 +21,5 @@ public:
 
     cv::Mat read();
 };
+
+}

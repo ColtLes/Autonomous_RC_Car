@@ -5,6 +5,8 @@
 #include "config.hpp"
 #include "camera/camera.hpp"
 
+using namespace camera;
+
 TEST(CameraTests, ConstructorOpensCamera)
 {
     Camera camera(config::CAMERA_PIPELINE);

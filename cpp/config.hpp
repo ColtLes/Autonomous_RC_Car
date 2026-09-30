@@ -13,7 +13,7 @@ namespace config
         OFF
     };
 
-    inline LogLevel LOG_LEVEL = LogLevel::DEBUG;
+    inline LogLevel LOG_LEVEL = LogLevel::INFO;
 
     const std::string CAMERA_PIPELINE =
         "libcamerasrc ! "

@@ -24,6 +24,13 @@ public:
     Vl53l1x(const Vl53l1x&) = delete;
     Vl53l1x& operator=(const Vl53l1x&) = delete;
 
+    // Select a channel on the TCA9548A mux.
+    // channel: 0-7
+    // mux_address: normally 0x70
+    static void selectMuxChannel(
+        uint8_t channel,
+        uint8_t mux_address = 0x70);
+
     void start();
     void stop();
 

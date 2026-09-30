@@ -1,5 +1,7 @@
 #include "camera/camera.hpp"
 #include "utils/logger.hpp"
+namespace camera
+{
 
 Camera::Camera(const std::string& camera_pipeline)
     : m_camera_pipeline(camera_pipeline)
@@ -67,4 +69,6 @@ cv::Mat Camera::read()
 
     Logger::debug("Successfully read frame from camera.");
     return frame;
+}
+
 }
