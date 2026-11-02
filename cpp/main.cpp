@@ -130,9 +130,9 @@ int main()
         motor = std::make_unique<gpio::RcPwmOutput>(
                     config::PWM_CHIP,
                     config::MOTOR_PWM_CHANNEL,
-                    1500,
+                    1300,
                     1600,
-                    1750);
+                    1900);
         Logger::info("Motor enabled");
     }
 

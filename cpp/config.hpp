@@ -39,8 +39,8 @@ namespace config
 
     constexpr bool ENABLE_CAMERA = false;
     constexpr bool ENABLE_CONTROLLER = true;
-    constexpr bool ENABLE_STEERING = false;
-    constexpr bool ENABLE_MOTOR = false;
+    constexpr bool ENABLE_STEERING = true;
+    constexpr bool ENABLE_MOTOR = true;
 
     // ============================================================
     // ToF Sensors
@@ -73,7 +73,7 @@ namespace config
 
     inline const std::string PWM_CHIP = "/sys/class/pwm/pwmchip0";
 
-    constexpr int STEERING_PWM_CHANNEL = 2;
+    constexpr int STEERING_PWM_CHANNEL = 3; // GPIO 18
 
-    constexpr int MOTOR_PWM_CHANNEL = 3;
+    constexpr int MOTOR_PWM_CHANNEL = 2; // GPIO 19
 } // namespace config
