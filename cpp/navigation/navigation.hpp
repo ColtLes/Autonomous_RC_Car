@@ -52,9 +52,9 @@ private:
   // Steering
   // --------------------------------------------------------
 
-  static constexpr float MAX_STEERING_ANGLE_DEG = 60.0F;
+  static constexpr float MAX_STEERING_ANGLE_DEG = 30.0F;
 
-  static constexpr float STEERING_FILTER_ALPHA = 0.20F;
+  static constexpr float STEERING_FILTER_ALPHA = 0.40F;
 
   float filtered_steering_ = 0.0F;
 
@@ -64,25 +64,25 @@ private:
 
   static constexpr float MIN_VALID_DISTANCE_M = 0.05F;
 
-  static constexpr float MAX_VALID_DISTANCE_M = 4.00F;
+  static constexpr float MAX_VALID_DISTANCE_M = 2.00F;
 
   // --------------------------------------------------------
   // Speed Control
   // --------------------------------------------------------
 
-  static constexpr float EMERGENCY_STOP_DISTANCE_M = 0.20F;
+  static constexpr float EMERGENCY_STOP_DISTANCE_M = 0.10F;
 
-  static constexpr float STOP_DISTANCE_M = 0.35F;
+  static constexpr float STOP_DISTANCE_M = 0.10F;
 
-  static constexpr float SLOW_DISTANCE_M = 0.60F;
+  static constexpr float SLOW_DISTANCE_M = 0.30F;
 
-  static constexpr float MEDIUM_DISTANCE_M = 1.00F;
+  static constexpr float MEDIUM_DISTANCE_M = 0.80F;
 
   static constexpr float SLOW_THROTTLE = 0.15F;
 
-  static constexpr float MEDIUM_THROTTLE = 0.30F;
+  static constexpr float MEDIUM_THROTTLE = 0.2F;
 
-  static constexpr float FAST_THROTTLE = 0.50F;
+  static constexpr float FAST_THROTTLE = 0.25F;
 };
 
 } // namespace navigation

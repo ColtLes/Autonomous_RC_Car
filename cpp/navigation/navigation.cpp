@@ -26,7 +26,7 @@ TofNavigator::Output TofNavigator::update(const Distances &distances) {
   // Steering
   // --------------------------------------------------------
 
-  output.steering = calculateSteering(output.target_angle_deg);
+  output.steering = -1 * calculateSteering(output.target_angle_deg);
 
   // --------------------------------------------------------
   // Throttle
