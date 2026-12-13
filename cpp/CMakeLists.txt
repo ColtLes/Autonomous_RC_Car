@@ -58,10 +58,10 @@ target_include_directories(Pi5App PRIVATE
 # ============================================================
 
 add_subdirectory(utils)
-add_subdirectory(camera)
 add_subdirectory(controller)
 add_subdirectory(gpio)
 add_subdirectory(tof_sensor)
+add_subdirectory(navigation)
 
 
 # ============================================================
@@ -69,8 +69,8 @@ add_subdirectory(tof_sensor)
 # ============================================================
 
 target_link_libraries(Pi5App PRIVATE
-    camera
     controller
     gpio
     ToFSensors
+    navigation
 )

@@ -1,10 +1,11 @@
-#include "camera/camera.hpp"
 #include "config.hpp"
 #include "controller/xbox_controller.hpp"
 #include "gpio/rc_pwm_output.hpp"
+#include "navigation/navigation.hpp"
 #include "tof_sensor/vl53l1x.hpp"
 #include "utils/logger.hpp"
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -16,8 +17,6 @@
 #include <thread>
 #include <unordered_map>
 #include <vector>
-
-#include <opencv2/highgui.hpp>
 
 // ============================================================
 // ToF Sensor Wrapper
@@ -41,6 +40,45 @@ uint64_t getTimestampMilliseconds() {
 }
 
 // ============================================================
+// Navigation Helpers
+// ============================================================
+
+bool allTofSensorsReady(const std::array<bool, 7> &valid) {
+  for (const bool sensor_valid : valid) {
+    if (!sensor_valid) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+navigation::TofNavigator::Distances
+buildNavigationDistances(const std::array<float, 7> &sensor_distances) {
+  /*
+   * Physical sensor layout:
+   *
+   * ID 6 = left  60 degrees
+   * ID 5 = left  30 degrees
+   * ID 4 = left  15 degrees
+   * ID 0 = center  0 degrees
+   * ID 3 = right 15 degrees
+   * ID 2 = right 30 degrees
+   * ID 1 = right 60 degrees
+   *
+   * TofNavigator expects:
+   *
+   * -60, -30, -15, 0, +15, +30, +60
+   */
+
+  return {
+      sensor_distances[6], sensor_distances[5], sensor_distances[4],
+      sensor_distances[0], sensor_distances[3], sensor_distances[2],
+      sensor_distances[1],
+  };
+}
+
+// ============================================================
 // Main
 // ============================================================
 
@@ -49,15 +87,32 @@ int main() {
   // Components
   // ========================================================
 
-  std::unique_ptr<camera::Camera> camera;
-
   std::unique_ptr<controller::XboxController> controller;
 
   std::unique_ptr<gpio::RcPwmOutput> steering;
 
   std::unique_ptr<gpio::RcPwmOutput> motor;
 
+  std::unique_ptr<navigation::TofNavigator> navigator;
+
   std::vector<TofSensor> tof_sensors;
+
+  // ========================================================
+  // Latest ToF State
+  // ========================================================
+
+  /*
+   * Indexed by physical sensor ID.
+   *
+   * These are NOT in navigator angle order.
+   */
+  std::array<float, 7> tof_distances_m = {
+      0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F,
+  };
+
+  std::array<bool, 7> tof_valid = {
+      false, false, false, false, false, false, false,
+  };
 
   // ========================================================
   // Log Files
@@ -66,6 +121,8 @@ int main() {
   std::unordered_map<int, std::ofstream> tof_log_files;
 
   std::ofstream steering_log_file;
+
+  std::ofstream navigation_log_file;
 
   // ========================================================
   // Logging Setup
@@ -87,7 +144,7 @@ int main() {
     }
 
     // ----------------------------------------------------
-    // Steering Log
+    // Controller Log
     // ----------------------------------------------------
 
     const std::string steering_log_path =
@@ -110,34 +167,57 @@ int main() {
     } else {
       Logger::error("Could not open steering log file: " + steering_log_path);
     }
-  }
 
-  // ========================================================
-  // Camera
-  // ========================================================
+    // ----------------------------------------------------
+    // Navigation Log
+    // ----------------------------------------------------
 
-  if (config::ENABLE_CAMERA) {
-    camera = std::make_unique<camera::Camera>(config::CAMERA_PIPELINE);
+    const std::string navigation_log_path =
+        config::LOG_DIRECTORY + "/navigation.csv";
 
-    Logger::info("Camera enabled");
+    navigation_log_file.open(navigation_log_path,
+                             std::ios::out | std::ios::trunc);
+
+    if (navigation_log_file.is_open()) {
+      navigation_log_file << "timestamp_ms,"
+                          << "steering,"
+                          << "throttle,"
+                          << "target_angle_deg,"
+                          << "front_distance_m,"
+                          << "closest_distance_m,"
+                          << "emergency_stop\n";
+
+      navigation_log_file.flush();
+
+      Logger::info("Navigation logging enabled: " +
+                   std::filesystem::absolute(navigation_log_path).string());
+    } else {
+      Logger::error("Could not open navigation log file: " +
+                    navigation_log_path);
+    }
   }
 
   // ========================================================
   // ToF Sensors
   // ========================================================
 
-  for (const int sensor_id : config::ENABLED_TOF_SENSORS) {
+  for (const auto &pair : config::ENABLED_TOF_SENSORS) {
+
+    const int sensor_id = pair.first;
+
+    const std::string &sensor_name = pair.second;
+
     // ----------------------------------------------------
     // Validate Sensor ID
     // ----------------------------------------------------
 
-    if (sensor_id < 0 || sensor_id > 7) {
+    if (sensor_id < 0 || sensor_id >= 7) {
+
       Logger::error("Invalid ToF sensor ID: " + std::to_string(sensor_id));
 
       continue;
     }
 
-    // Sensor ID maps directly to mux channel.
     const uint8_t mux_channel = static_cast<uint8_t>(sensor_id);
 
     // ----------------------------------------------------
@@ -145,8 +225,8 @@ int main() {
     // ----------------------------------------------------
 
     if (config::ENABLE_FILE_LOGGING) {
-      const std::string log_path = config::LOG_DIRECTORY + "/tof_sensor_" +
-                                   std::to_string(sensor_id) + ".csv";
+      const std::string log_path =
+          config::LOG_DIRECTORY + "/tof_sensor_" + sensor_name + ".csv";
 
       std::ofstream log_file(log_path, std::ios::out | std::ios::trunc);
 
@@ -179,11 +259,15 @@ int main() {
 
       sensor->start();
 
-      tof_sensors.push_back(
-          TofSensor{sensor_id, mux_channel, std::move(sensor)});
+      tof_sensors.push_back(TofSensor{
+          sensor_id,
+          mux_channel,
+          std::move(sensor),
+      });
 
       Logger::info("ToF sensor " + std::to_string(sensor_id) +
                    " enabled on mux channel " + std::to_string(mux_channel));
+
     } catch (const std::exception &e) {
       Logger::error("Failed to initialize ToF sensor " +
                     std::to_string(sensor_id) + " on mux channel " +
@@ -192,14 +276,27 @@ int main() {
   }
 
   // ========================================================
-  // Xbox Controller
+  // Controller
   // ========================================================
 
-  if (config::ENABLE_CONTROLLER) {
+  if (config::CONTROL_MODE == config::ControlMode::CONTROLLER &&
+      config::ENABLE_CONTROLLER) {
+
     controller =
         std::make_unique<controller::XboxController>(config::CONTROLLER_DEVICE);
 
-    Logger::info("Xbox controller enabled");
+    Logger::info("Control mode: CONTROLLER");
+  }
+
+  // ========================================================
+  // Navigation
+  // ========================================================
+
+  if (config::CONTROL_MODE == config::ControlMode::NAVIGATION) {
+
+    navigator = std::make_unique<navigation::TofNavigator>();
+
+    Logger::info("Control mode: NAVIGATION");
   }
 
   // ========================================================
@@ -234,10 +331,67 @@ int main() {
     const uint64_t timestamp_ms = getTimestampMilliseconds();
 
     // ====================================================
-    // Xbox Controller
+    // Read ToF Sensors
     // ====================================================
 
-    if (controller) {
+    for (auto &tof_sensor : tof_sensors) {
+
+      try {
+        tof::Vl53l1x::selectMuxChannel(tof_sensor.mux_channel);
+
+        if (tof_sensor.sensor->dataReady()) {
+          const uint16_t distance_mm = tof_sensor.sensor->readDistanceMm();
+
+          const float distance_m = static_cast<float>(distance_mm) / 1000.0F;
+
+          // --------------------------------------------
+          // Save Latest Measurement
+          // --------------------------------------------
+
+          tof_distances_m[tof_sensor.id] = distance_m;
+
+          tof_valid[tof_sensor.id] = true;
+
+          // --------------------------------------------
+          // Console
+          // --------------------------------------------
+
+          std::cout << "Sensor " << tof_sensor.id << ": " << distance_m
+                    << " m\n";
+
+          // --------------------------------------------
+          // ToF CSV Logging
+          // --------------------------------------------
+
+          if (config::ENABLE_FILE_LOGGING) {
+            auto log_it = tof_log_files.find(tof_sensor.id);
+
+            if (log_it != tof_log_files.end()) {
+
+              log_it->second << timestamp_ms << "," << distance_mm << ","
+                             << std::fixed << std::setprecision(4) << distance_m
+                             << "\n";
+
+              log_it->second.flush();
+            } else {
+              Logger::error("No log file found for ToF sensor " +
+                            std::to_string(tof_sensor.id));
+            }
+          }
+        }
+
+      } catch (const std::exception &e) {
+        Logger::error("ToF sensor " + std::to_string(tof_sensor.id) +
+                      " read failed: " + e.what());
+      }
+    }
+
+    // ====================================================
+    // Controller Mode
+    // ====================================================
+
+    if (config::CONTROL_MODE == config::ControlMode::CONTROLLER && controller) {
+
       controller->update();
 
       const float steering_command = controller->leftStickX();
@@ -263,7 +417,7 @@ int main() {
                     " | A: " + std::to_string(a_button));
 
       // ------------------------------------------------
-      // Steering Output
+      // Steering
       // ------------------------------------------------
 
       if (steering) {
@@ -271,7 +425,7 @@ int main() {
       }
 
       // ------------------------------------------------
-      // Motor Output
+      // Motor
       // ------------------------------------------------
 
       if (motor) {
@@ -279,86 +433,107 @@ int main() {
       }
 
       // ------------------------------------------------
-      // Steering / Controller CSV
+      // Controller CSV
       // ------------------------------------------------
 
       if (config::ENABLE_FILE_LOGGING && steering_log_file.is_open()) {
+
         steering_log_file << timestamp_ms << "," << std::fixed
                           << std::setprecision(6) << steering_command << ","
                           << left_trigger << "," << right_trigger << ","
                           << b_button << "," << a_button << "\n";
 
-        // Force data to disk immediately.
         steering_log_file.flush();
       }
     }
 
     // ====================================================
-    // ToF Sensors
+    // Navigation Mode
     // ====================================================
 
-    for (auto &tof_sensor : tof_sensors) {
-      try {
-        tof::Vl53l1x::selectMuxChannel(tof_sensor.mux_channel);
+    if (config::CONTROL_MODE == config::ControlMode::NAVIGATION && navigator) {
 
-        if (tof_sensor.sensor->dataReady()) {
-          const uint16_t distance_mm = tof_sensor.sensor->readDistanceMm();
+      const bool sensors_ready = allTofSensorsReady(tof_valid);
 
-          const float distance_m = static_cast<float>(distance_mm) / 1000.0F;
+      // ------------------------------------------------
+      // Wait for First Reading From Every Sensor
+      // ------------------------------------------------
 
-          std::cout << "Sensor " << tof_sensor.id << ": " << distance_m
-                    << " m\n";
+      if (!sensors_ready && config::REQUIRE_ALL_TOF_SENSORS) {
 
-          // ----------------------------------------
-          // ToF CSV Logging
-          // ----------------------------------------
-
-          if (config::ENABLE_FILE_LOGGING) {
-            auto log_it = tof_log_files.find(tof_sensor.id);
-
-            if (log_it != tof_log_files.end()) {
-              log_it->second << timestamp_ms << "," << distance_mm << ","
-                             << std::fixed << std::setprecision(4) << distance_m
-                             << "\n";
-
-              // Force data to disk immediately.
-              log_it->second.flush();
-            } else {
-              Logger::error("No log file found for ToF sensor " +
-                            std::to_string(tof_sensor.id));
-            }
-          }
+        if (motor) {
+          motor->setNormalized(0.0F);
         }
-      } catch (const std::exception &e) {
-        Logger::error("ToF sensor " + std::to_string(tof_sensor.id) +
-                      " read failed: " + e.what());
+
+        if (steering) {
+          steering->setNormalized(0.0F);
+        }
+
+      } else {
+
+        // --------------------------------------------
+        // Convert Physical Sensor Order Into
+        // Navigator Angle Order
+        // --------------------------------------------
+
+        const auto navigation_distances =
+            buildNavigationDistances(tof_distances_m);
+
+        // --------------------------------------------
+        // Run Navigation Algorithm
+        // --------------------------------------------
+
+        const auto output = navigator->update(navigation_distances);
+
+        // --------------------------------------------
+        // Steering Output
+        // --------------------------------------------
+
+        if (steering) {
+          steering->setNormalized(output.steering);
+        }
+
+        // --------------------------------------------
+        // Motor Output
+        // --------------------------------------------
+
+        if (motor) {
+          motor->setNormalized(output.throttle);
+        }
+
+        // --------------------------------------------
+        // Debug
+        // --------------------------------------------
+
+        Logger::debug(
+            "NAV | Steering: " + std::to_string(output.steering) +
+
+            " | Throttle: " + std::to_string(output.throttle) +
+
+            " | Target Angle: " + std::to_string(output.target_angle_deg) +
+
+            " | Front: " + std::to_string(output.front_distance_m) +
+
+            " | Closest: " + std::to_string(output.closest_distance_m) +
+
+            " | E-Stop: " + std::to_string(output.emergency_stop));
+
+        // --------------------------------------------
+        // Navigation CSV
+        // --------------------------------------------
+
+        if (config::ENABLE_FILE_LOGGING && navigation_log_file.is_open()) {
+
+          navigation_log_file
+              << timestamp_ms << "," << std::fixed << std::setprecision(6)
+              << output.steering << "," << output.throttle << ","
+              << output.target_angle_deg << "," << output.front_distance_m
+              << "," << output.closest_distance_m << ","
+              << output.emergency_stop << "\n";
+
+          navigation_log_file.flush();
+        }
       }
-    }
-
-    // ====================================================
-    // Camera
-    // ====================================================
-
-    if (camera) {
-      cv::Mat frame = camera->read();
-
-      if (!frame.empty()) {
-        cv::imshow("RC Car Camera", frame);
-      }
-    }
-
-    // ====================================================
-    // UI / Exit
-    // ====================================================
-
-    int key = -1;
-
-    if (camera) {
-      key = cv::waitKey(1);
-    }
-
-    if (key == 'q' || key == 27) {
-      break;
     }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -367,17 +542,6 @@ int main() {
   // ========================================================
   // Shutdown
   // ========================================================
-
-  for (auto &tof_sensor : tof_sensors) {
-    try {
-      tof::Vl53l1x::selectMuxChannel(tof_sensor.mux_channel);
-
-      tof_sensor.sensor->stop();
-    } catch (const std::exception &e) {
-      Logger::error("Failed to stop ToF sensor " +
-                    std::to_string(tof_sensor.id) + ": " + e.what());
-    }
-  }
 
   if (motor) {
     motor->setNormalized(0.0F);
@@ -388,7 +552,24 @@ int main() {
   }
 
   // ========================================================
-  // Flush / Close Log Files
+  // Stop ToF Sensors
+  // ========================================================
+
+  for (auto &tof_sensor : tof_sensors) {
+
+    try {
+      tof::Vl53l1x::selectMuxChannel(tof_sensor.mux_channel);
+
+      tof_sensor.sensor->stop();
+
+    } catch (const std::exception &e) {
+      Logger::error("Failed to stop ToF sensor " +
+                    std::to_string(tof_sensor.id) + ": " + e.what());
+    }
+  }
+
+  // ========================================================
+  // Close Log Files
   // ========================================================
 
   if (steering_log_file.is_open()) {
@@ -396,15 +577,17 @@ int main() {
     steering_log_file.close();
   }
 
+  if (navigation_log_file.is_open()) {
+    navigation_log_file.flush();
+    navigation_log_file.close();
+  }
+
   for (auto &[sensor_id, log_file] : tof_log_files) {
+
     if (log_file.is_open()) {
       log_file.flush();
       log_file.close();
     }
-  }
-
-  if (camera) {
-    cv::destroyAllWindows();
   }
 
   Logger::info("Autonomous application stopped");
