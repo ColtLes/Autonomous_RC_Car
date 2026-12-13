@@ -3,48 +3,40 @@
 #include <cstddef>
 #include <string>
 
-namespace gpio
-{
+namespace gpio {
 
-class RcPwmOutput
-{
+class RcPwmOutput {
 public:
-    RcPwmOutput(
-        std::string pwm_chip,
-        std::size_t channel,
-        int min_pulse_us = 1000,
-        int center_pulse_us = 1500,
-        int max_pulse_us = 2000,
-        int frequency_hz = 50);
+  RcPwmOutput(std::string pwm_chip, std::size_t channel,
+              int min_pulse_us = 1000, int center_pulse_us = 1500,
+              int max_pulse_us = 2000, int frequency_hz = 50);
 
-    ~RcPwmOutput();
+  ~RcPwmOutput();
 
-    RcPwmOutput(const RcPwmOutput&) = delete;
-    RcPwmOutput& operator=(const RcPwmOutput&) = delete;
+  RcPwmOutput(const RcPwmOutput &) = delete;
+  RcPwmOutput &operator=(const RcPwmOutput &) = delete;
 
-    bool setNormalized(float value);
-    bool setPulseWidthUs(int pulse_width_us);
+  bool setNormalized(float value);
+  bool setPulseWidthUs(int pulse_width_us);
 
-    bool neutral();
+  bool neutral();
 
 private:
-    bool enable();
-    bool disable();
+  bool enable();
+  bool disable();
 
-    static bool writeFile(
-        const std::string& path,
-        const std::string& value);
+  static bool writeFile(const std::string &path, const std::string &value);
 
-    std::string m_pwm_chip;
-    std::string m_pwm_path;
+  std::string m_pwm_chip;
+  std::string m_pwm_path;
 
-    std::size_t m_channel;
+  std::size_t m_channel;
 
-    int m_min_pulse_us;
-    int m_center_pulse_us;
-    int m_max_pulse_us;
+  int m_min_pulse_us;
+  int m_center_pulse_us;
+  int m_max_pulse_us;
 
-    int m_period_ns;
+  int m_period_ns;
 };
 
 } // namespace gpio
